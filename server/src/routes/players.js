@@ -1,7 +1,6 @@
 import express from 'express';
-import { activePlayers } from '../store/memoryStore.ts';
 import { ApiError } from '../errorHandling.ts';
-import { createPlayer, getPlayerId, updateBankRoll } from '../db/playerRepo.ts';
+import { createPlayer, getPlayerId, updateBankRoll, getPlayerUsername, getPlayerUsernameTaken } from '../db/playerRepo.ts';
 
 export function playerRouter() {
     const router = express.Router();
@@ -9,8 +8,15 @@ export function playerRouter() {
     //POST METHODS
     // Create a player with a bankroll
     router.post('/', async function(req, res) {
+        const username = req.body?.username;
+        const password = req.body?.password;
 
-        const player = await createPlayer()
+        // First check if player with that username already exists, if so throw an error
+        if (await getPlayerUsernameTaken(username)) {
+            throw ApiError(409, 'INVALID_ACTION', 'Player with that username already exists!');
+        }
+
+        const player = await createPlayer(username,password)
 
         res.status(201).json({
             message: `Player created: ${player.id}`,
@@ -25,7 +31,7 @@ export function playerRouter() {
         const forced_bankroll = req.body?.bankroll;
         
         if (!currentPlayer) {
-            throw ApiError('INVALID_PLAYER', 404, 'No player with that id exists');
+            throw ApiError(404, 'INVALID_PLAYER', 'No player with that id exists');
         }
 
         var bankroll = currentPlayer.bankroll
@@ -34,13 +40,26 @@ export function playerRouter() {
         }
 
         if (bankroll !== 0) {
-            throw ApiError('INVALID_ACTION', 409, `Player bankroll does not equal 0, is currently: ${bankroll}`);
+            throw ApiError(409,'INVALID_ACTION', `Player bankroll does not equal 0, is currently: ${bankroll}`);
         }
 
-        updateBankRoll(id,1000)
+        updateBankRoll(id,0,1000,true)
         
         res.status(201).json({
             message: `Bankroll refreshed`
+        })
+    })
+
+    // Validate login
+    router.post('/login', async function(req, res) {
+
+        const username = req.body?.username;
+        const password = req.body?.password;
+
+        const currentPlayer = await getPlayerUsername(username,password)
+
+        res.status(200).json({
+            player: currentPlayer
         })
     })
 
@@ -51,7 +70,7 @@ export function playerRouter() {
         const currentPlayer = await getPlayerId(id)
         
         if (!currentPlayer) {
-            throw ApiError('INVALID_PLAYER', 404, 'No player with that id exists');
+            throw ApiError(404,'INVALID_PLAYER', 'No player with that id exists');
         }
 
         res.status(200).json({
