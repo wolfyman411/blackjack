@@ -24,23 +24,31 @@ export async function getPlayerId(id:string) {
     return result.rows[0]
 }
 
+export async function getPlayerUsernameTaken(username:string) {
+    const text = 'SELECT * FROM players WHERE user_email = $1'
+    const result = await db.query(text,[username])
+
+    if (result.rows.length === 0) {
+        return false
+    }
+
+    return true
+}
+
 export async function getPlayerUsername(username:string,password:string) {
     
     const text = 'SELECT * FROM players WHERE user_email = $1'
     const result = await db.query(text,[username])
 
     if (result.rows.length === 0) {
-        return null
+        throw ApiError(404, 'INVALID_PLAYER', 'No player with that username exists.');
     }
 
     const player = result.rows[0]
     const isMatch = await bcrypt.compare(password, player.user_password);
     
     if (!isMatch) {
-        delete player.user_password
-        delete player.bankroll
-        delete player.id
-        return player
+        throw ApiError(401, 'INVALID_LOGIN', 'Password is incorrect.');
     }
 
     delete player.user_password

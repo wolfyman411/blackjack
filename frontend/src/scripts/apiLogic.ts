@@ -1,4 +1,4 @@
-import axios, { type AxiosStatic } from 'axios';
+import axios, { AxiosError } from 'axios';
 import type { Card, Gamestate, Player } from './types';
 
 const URL = import.meta.env.VITE_API_URL
@@ -30,8 +30,10 @@ export async function getPlayer(username:string,password:string) {
             username:username,
             password:password
         })
-        // If we don't have a bankroll, return a bad player so login knows the password failed
-        if (!response.data.player.bankroll) {
+    }
+    catch (e) {
+        if (axios.isAxiosError(e) && e.response?.status === 401) {
+            // If the password is wrong, we send a bad player as an id to let the log in know the password was wrong
             console.log("invalid password")
             const bad_player:Player = {
                 id:"bad_player",
@@ -41,13 +43,13 @@ export async function getPlayer(username:string,password:string) {
             }
             return bad_player
         }
-    }
-    catch (e) {
-        // Otherwise create a new player
-        response = await axios.post(`${URL}/players`, {
-            username:username,
-            password:password
-        })
+        else {
+            // Otherwise create a new player
+            response = await axios.post(`${URL}/players`, {
+                username:username,
+                password:password,
+            })
+        }
     }
 
     const player:Player = {
@@ -61,24 +63,30 @@ export async function getPlayer(username:string,password:string) {
 
 export async function setupGame(playerId:string,bet:number) {
     console.log("Starting new game...")
-    const response = await axios.post(`${URL}/games`, {
-        playerId:playerId,
-        bet:bet
-    })
-    console.log(response.data.game.id)
-    const gameState:Gamestate = {
-        id:response.data.game.id,
-        playerHand:response.data.game.playerHand,
-        dealerHand:response.data.game.dealerHand,
-        playerTotal:response.data.game.playerTotal,
-        dealerTotal:response.data.game.dealerTotal,
-        gameResult:response.data.game.gameResult,
-        playerId:response.data.game.playerId,
-        bet:response.data.game.bet,
+    try {
+        const response = await axios.post(`${URL}/games`, {
+            playerId:playerId,
+            bet:bet
+        })
+        console.log(response.data.game.id)
+        const gameState:Gamestate = {
+            id:response.data.game.id,
+            playerHand:response.data.game.playerHand,
+            dealerHand:response.data.game.dealerHand,
+            playerTotal:response.data.game.playerTotal,
+            dealerTotal:response.data.game.dealerTotal,
+            gameResult:response.data.game.gameResult,
+            playerId:response.data.game.playerId,
+            bet:response.data.game.bet,
+        }
+        gameState.playerHand = fixCardImages(gameState.playerHand)
+        gameState.dealerHand = fixCardImages(gameState.dealerHand)
+        return gameState
     }
-    gameState.playerHand = fixCardImages(gameState.playerHand)
-    gameState.dealerHand = fixCardImages(gameState.dealerHand)
-    return gameState
+    // In the event of an error, refresh the page
+    catch (e) {
+        pageRefresh()
+    }
 }
 
 export async function updateGameState(id:string) {
@@ -110,7 +118,7 @@ export async function standCall(id:string) {
         return response.data.result
     }
     catch (e) {
-        return e
+        pageRefresh()
     }
 }
 
@@ -132,4 +140,10 @@ function fixCardImages(deck:Card[]) {
         card.image = CARD_URL + card.image
     }
     return deck
+}
+
+// In the event of account desync or something really bad happening, we need to refresh the page as a LAST resort.
+function pageRefresh() {
+    alert("Something went wrong with Blackjack. Please refresh the page.")
+    window.location.reload()
 }

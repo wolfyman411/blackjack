@@ -17,7 +17,7 @@ import Login from './components/Login.vue';
   // TODO:
   // Add error handling in the event that a value fails
   
-  const game = ref(<Gamestate|null>(null))
+  const game = ref(<Gamestate|null|undefined>(null))
   const player = ref(<Player|null>(null))
 
   const endGame = ref(true)
@@ -59,7 +59,7 @@ import Login from './components/Login.vue';
       if (player.value.id === "bad_player") {
         return
       }
-      playerMoney.value = player.value?.bankroll || 1000
+      playerMoney.value = player.value?.bankroll ?? 1000
       gameMessage.value = 'Start the game by pressing the "Start Game" button.'
     }
   }

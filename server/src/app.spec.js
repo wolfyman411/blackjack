@@ -225,7 +225,7 @@ test('Player account valid password check', async () => {
   assert.equal(player_response2.status, 200)
 });
 
-test('TODO: Player multiple games concurrency check', async () => {
+test('Player multiple games concurrency check', async () => {
   const player_response = await request(app).post(`/api/players`).send({username:"test@test.com",password:"123456"})
   const response = await request(app).post('/api/games').send({playerId:player_response.body.player.id,bet:200})
   const response2 = await request(app).post('/api/games').send({playerId:player_response.body.player.id,bet:200})
@@ -236,4 +236,12 @@ test('TODO: Player multiple games concurrency check', async () => {
   
   assert.equal(stand_response.status, 200)
   assert.equal(stand_response2.status, 403)
+});
+
+test('Cannot create two of the same user with the same username', async () => {
+  const player_response = await request(app).post(`/api/players`).send({username:"test@test.com",password:"123456"})
+  const player_response2 = await request(app).post(`/api/players`).send({username:"test@test.com",password:"1234567"})
+  
+  assert.equal(player_response.status, 201)
+  assert.equal(player_response2.status, 409)
 });

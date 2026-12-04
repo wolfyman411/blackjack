@@ -1,6 +1,6 @@
 import express from 'express';
 import { ApiError } from '../errorHandling.ts';
-import { createPlayer, getPlayerId, updateBankRoll, getPlayerUsername } from '../db/playerRepo.ts';
+import { createPlayer, getPlayerId, updateBankRoll, getPlayerUsername, getPlayerUsernameTaken } from '../db/playerRepo.ts';
 
 export function playerRouter() {
     const router = express.Router();
@@ -10,6 +10,11 @@ export function playerRouter() {
     router.post('/', async function(req, res) {
         const username = req.body?.username;
         const password = req.body?.password;
+
+        // First check if player with that username already exists, if so throw an error
+        if (await getPlayerUsernameTaken(username)) {
+            throw ApiError(409, 'INVALID_ACTION', 'Player with that username already exists!');
+        }
 
         const player = await createPlayer(username,password)
 
@@ -52,16 +57,6 @@ export function playerRouter() {
         const password = req.body?.password;
 
         const currentPlayer = await getPlayerUsername(username,password)
-        
-        if (!currentPlayer) {
-            throw ApiError(404,'INVALID_PLAYER', 'No player with that id exists');
-        }
-
-        if (!currentPlayer.bankroll) {
-            return res.status(401).json({
-                player: currentPlayer
-            })
-        }
 
         res.status(200).json({
             player: currentPlayer
