@@ -34,8 +34,9 @@ The webapp serves only as the messenger to the backend it stores no state, but r
 **Player Endpoints**
 | Type | Endpoint | Body Parameters | Result |
 | ------------- | ------------- | ------------- | ------------- |
-| POST | api/players/ | None | Creates a new player and returns it. |
+| POST | api/players/ | None | Creates a new player and returns it. Returns a 409 if the a user shares the same email. |
 | POST | api/players/:id/reload | OPTIONAL: forcedBankroll | Takes a player id and refreshes their bankroll to 1000 if it is equal to 0, otherwise it returns a 409 error. If forced bankroll is used, it will be treated as the player's bankroll instead of their actual bankroll. |
+| POST | api/players/login | username, password | Checks if the password to a user is correct, if so, returns a player without the password. Returns a 401 if password is invalid, and a 404 if the username doesn't exist. |
 | GET | api/players/:id | None | Takes a player id and returns their current bankroll. |
 
 **Generic Endpoints**
@@ -46,19 +47,22 @@ The webapp serves only as the messenger to the backend it stores no state, but r
 ## Database Tables
 **players**
   - `id`: A random uuid primary key that is created when first added to the table.
+  - `user_email`: A varchar that holds the email/username of the user.
+  - `user_password` A varchar that holds a hashed password of the user.
   - `bankroll`: An integer that is defaulted to 1000 when a player is first created, and is updated when a game ends.
-  - `created_at`: A timestamp that displays the current time when it is first added to the table.
+  - `created_at`: A timestamp that holds the current time when it is first added to the table.
 
 **games**
   - `id`: A random uuid primary key that is created when first added to the table.
   - `player_id`: A uuid reference to the id of the player that played that game.
-  - `bet`: An integer that displays how much the player bet at the beginning of the game.
+  - `bet`: An integer that holds how much the player bet at the beginning of the game.
   - `outcome`: The text outcome of the game, can only return (player, dealer, push)
-  - `payout`: An integer that displays how much money would be awarded to the player on a win.
-  - `bankroll_after`: An integer that displays the new updated bankroll of the player at the end of the game.
-  - `player_total`: An integer that displays the card total of the player at the end of the game.
-  - `dealer_total`: An integer that displays the card total of the dealer at the end of the game.
-  - `settled_at`: A timestamp that displays the current time when it is first added to the table.
+  - `payout`: An integer that holds how much money would be awarded to the player on a win.
+  - `bankroll_before`: An integer that holds the bankroll of the player at the start of the game.
+  - `bankroll_after`: An integer that holds the new updated bankroll of the player at the end of the game.
+  - `player_total`: An integer that holds the card total of the player at the end of the game.
+  - `dealer_total`: An integer that holds the card total of the dealer at the end of the game.
+  - `settled_at`: A timestamp that holds the current time when it is first added to the table.
 
 ## Setup
 **To run the fullstack app locally you'll need to make sure you clone or download the nodejs branch of this repository. You also need to make sure you have pgAdmin 4 installed.**
@@ -97,6 +101,10 @@ These tests use a fixed deck to ensure that the results are consistent and certa
   - DB Game Check: Ensures that the database game end value is equal to the game end return value from the API.
   - DB Player Check: Ensures that the database player is equal to the player return value from the API.
   - DB Bankroll Check: Makes sure that the bankroll for the player in the database is equal to the bankroll return value from the API after winning a game.
+  - Password Check: Makes sure that players cannot login with the wrong password.
+  - Password Valid Check: Makes sure that players can login with the same username and password.
+  - Games Concurrency Check: When two games on the same account are played at the same time, the last game should not count towards the player's bankroll.
+  - Indentical Usernames Check: Makes sure that two accounts with the same username cannot be created.
 
 ## Design Choices
   - Active games and decks are only stored in the backend's memory rather than the database. Games are only saved to the database when they are finished. This prevents database bloat from abandoned games and removes the need to constantly update the database every time a single card is drawn.
